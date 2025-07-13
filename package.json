@@ -1,0 +1,18 @@
+{
+    "name": "rmx",
+    "module": "index.ts",
+    "type": "module",
+    "private": true,
+    "scripts": {
+        "dev": "bun run --watch src/index.ts",
+        "start": "bun run src/index.ts",
+        "lint": "bunx prettier -w ."
+    },
+    "devDependencies": {
+        "@types/bun": "latest",
+        "prettier": "3.6.2"
+    },
+    "peerDependencies": {
+        "typescript": "^5"
+    }
+}
