@@ -1,0 +1,18 @@
+version: "3"
+
+services:
+    neo4j:
+        image: docker.io/library/neo4j:2025.06.0
+        container_name: neo4j
+        ports:
+            - "7474:7474" # HTTP port for webUI
+            - "7687:7687" # Bolt port for database access
+        environment:
+            - NEO4J_AUTH=neo4j/neo4pass #username/password
+        volumes:
+            - neo4j_data:/data
+        restart: unless-stopped
+
+volumes:
+    neo4j_data:
+        name: rex

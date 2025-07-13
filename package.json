@@ -4,15 +4,23 @@
     "type": "module",
     "private": true,
     "scripts": {
-        "dev": "bun run --watch src/index.ts",
-        "start": "bun run src/index.ts",
+        "dev": "concurrently --names=Server,Client 'bun run server:dev' 'bun run client:dev'",
+        "start": "concurrently --names=Server,Client 'bun run server' 'bun run client'",
+        "server:dev": "bun --hot run src/index.ts",
+        "client:dev": "cd client && bun dev",
+        "server": "bun run src/index.ts",
+        "client": "cd client && bun start",
         "lint": "bunx prettier -w ."
     },
     "devDependencies": {
         "@types/bun": "latest",
+        "concurrently": "^9.2.0",
         "prettier": "3.6.2"
     },
     "peerDependencies": {
         "typescript": "^5"
+    },
+    "dependencies": {
+        "neo4j-driver": "^5.28.1"
     }
 }
