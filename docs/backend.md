@@ -34,7 +34,6 @@ The backend provides an API to interact with the Neo4j graph database, managing 
 - `createdAt`: Creation timestamp
 - `updatedAt`: Last update timestamp
 - `version`: Version number
-- `metadata`: Additional attributes as JSON
 
 ### Task
 
@@ -59,9 +58,8 @@ The backend provides an API to interact with the Neo4j graph database, managing 
 - `role`: System role (ADMIN, MANAGER, CONTRIBUTOR)
 - `createdAt`: Account creation date
 
-### Comment
+### Comment (relationship)
 
-- `id`: Unique identifier
 - `content`: Comment text
 - `createdAt`: Creation timestamp
 - `updatedAt`: Last update timestamp
@@ -75,7 +73,7 @@ The backend provides an API to interact with the Neo4j graph database, managing 
 - `CREATED`: (User → Requirement) User creates requirement
 - `OWNS`: (User → Project) User owns project
 - `ASSIGNED_TO`: (Task → User) User is assigned to task
-- `COMMENTED`: (User → Enity) User writes a comment on an entity
+- `COMMENTED`: (User → Enity) User writes a comment on an entity. Comment content is a property of the relationship + date
 
 ## User Questions
 
@@ -121,6 +119,7 @@ The backend provides an API to interact with the Neo4j graph database, managing 
 | `/api/projects/:id/requirements` | GET    | -               | Requirement[]  | List requirements for project     |
 | `/api/requirements`              | POST   | RequirementData | Requirement    | Create new requirement            |
 | `/api/requirements/:id`          | GET    | -               | Requirement    | Get requirement details           |
+| `/api/requirements/:id`          | POST   | RequirementData | Requirement    | update requirement details        |
 | `/api/requirements/:id/tasks`    | GET    | -               | Task[]         | List tasks satisfying requirement |
 | `/api/requirements/:id/children` | GET    | -               | Requirement[]  | List child requirements           |
 | `/api/requirements/:id/related`  | GET    | -               | Requirement[]  | List related requirements         |

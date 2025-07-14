@@ -2,26 +2,25 @@
 
 ## Commands
 
-- Backend: `bun run dev` - Run backend with auto-reload
-- Backend: `bun run start` - Run backend in production mode
-- Client: `cd client && bun run dev` - Run client with hot reload
-- Client: `cd client && bun run build` - Build client
-- Linting: `bun run lint` - Format code with Prettier
+- Full Stack: `bun run dev` - Run both backend and client with hot reload
+- Full Stack: `bun run start` - Run both in production mode
+- Backend Only: `bun run server:dev` - Run backend with hot reload
+- Client Only: `bun run client:dev` - Run client with hot reload
+- Client Build: `cd client && bun run build` - Build client for production
+- Linting: `bun run lint` - Format all code with Prettier
 
 ## Code Style Guidelines
 
 - **Formatting**: 4-space indentation, no semi-colons, double quotes, ES5 trailing commas
-- **Imports**: Group imports by source (external libs first, then internal)
-- **TypeScript**: Use strict mode, proper typing for all variables and functions
-- **Components**: Use functional React components with hooks
+- **Imports**: Group imports (external libs first, then internal)
+- **TypeScript**: Strict mode with proper typing for all variables and functions
+- **Components**: Functional React components with hooks (useState, useContext for state)
 - **Naming**: PascalCase for components, camelCase for variables/functions
-- **Error Handling**: Use try/catch blocks for async operations
-- **State Management**: Use React hooks (useState, useContext) for state
+- **Error Handling**: Try/catch blocks for async operations
 - **File Structure**: Keep related functionality in the same directory
-- **Comments**: Minimal, only when necessary to explain complex logic
+- **Comments**: Minimal, only when necessary for complex logic
 
 ## Architecture
 
-- Backend: Bun runtime with TypeScript
+- Backend: Bun runtime with TypeScript, Neo4j database (via neo4j-driver)
 - Frontend: React 19 with TypeScript and TailwindCSS
-- Database: Neo4j (via neo4j-driver)

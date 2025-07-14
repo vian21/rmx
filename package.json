@@ -10,7 +10,8 @@
         "client:dev": "cd client && bun dev",
         "server": "bun run src/index.ts",
         "client": "cd client && bun start",
-        "lint": "bunx prettier -w ."
+        "lint": "bunx prettier -w .",
+        "typecheck": "tsc --noEmit"
     },
     "devDependencies": {
         "@types/bun": "latest",
