@@ -575,9 +575,7 @@ async function getRequirementCoverage(projectId: string): Promise<Response> {
         const satisfiedRequirements = satisfiedReqResult.records.length
         const coverage =
             totalRequirements > 0
-                ? Math.round(
-                    (satisfiedRequirements / totalRequirements) * 100
-                ) / 100
+                ? satisfiedRequirements / totalRequirements
                 : 0
 
         const requirementDetails = satisfiedReqResult.records.map((record) => ({
