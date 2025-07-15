@@ -1,3 +1,15 @@
+export class ClientResponse extends Response {
+    constructor(body: BodyInit, init?: ResponseInit) {
+        super(body, init)
+        this.headers.set("Access-Control-Allow-Origin", "*")
+        this.headers.set("Access-Control-Allow-Methods", "OPTIONS, GET, POST")
+        this.headers.set(
+            "Access-Control-Allow-Headers",
+            "Content-Type, Authorization"
+        )
+    }
+}
+
 // Helper function to create consistent error responses
 export function createErrorResponse(
     message: string,
@@ -12,7 +24,7 @@ export function createErrorResponse(
 
     console.error(`[ERROR ${status}] ${message}`, details || "")
 
-    return new Response(JSON.stringify(errorBody), {
+    return new ClientResponse(JSON.stringify(errorBody), {
         status,
         headers: { "Content-Type": "application/json" },
     })
@@ -63,6 +75,7 @@ export function handleDatabaseError(error: any): Response {
                         { code: error.code }
                     )
                 }
+
                 return createErrorResponse("Database error", 500, {
                     code: error.code,
                 })
@@ -70,5 +83,5 @@ export function handleDatabaseError(error: any): Response {
     }
 
     // Generic error handling for non-Neo4j errors
-    return createErrorResponse("Internal server error", 500)
+    return createErrorResponse("Internal server error", 500, { error })
 }

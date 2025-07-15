@@ -1,5 +1,9 @@
 import db from "./db"
-import { createErrorResponse, handleDatabaseError } from "./utils"
+import {
+    ClientResponse,
+    createErrorResponse,
+    handleDatabaseError,
+} from "./utils"
 
 // API server
 const server = Bun.serve({
@@ -8,7 +12,7 @@ const server = Bun.serve({
     // New routes syntax for cleaner routing
     routes: {
         // Basic API info endpoint
-        "/api": new Response("Welcome to our API"),
+        "/api": new ClientResponse("Welcome to our API"),
 
         // Projects endpoints
         "/api/projects": {
@@ -47,6 +51,10 @@ const server = Bun.serve({
         },
 
         // Tasks endpoints
+        /* "/api/projects/:id/requirements": {
+            GET: (req) => getProjectTasks(req.params.id),
+        }, */
+
         "/api/tasks": {
             POST: createTask,
         },
@@ -60,13 +68,15 @@ const server = Bun.serve({
             GET: (req) => getRequirementCoverage(req.params.projectId),
         },
 
-        // Catch-all for unmatched API routes
-        "/api/*": Response.json({ error: "Not found" }, { status: 404 }),
+        // Preflight CORS requests
+        "/api/*": {
+            OPTIONS: () => new ClientResponse(""),
+        },
     },
 
     // Fallback for all non-API routes
     fetch(_req) {
-        return new Response("Not Found", { status: 404 })
+        return new ClientResponse("Not Found", { status: 404 })
     },
 })
 
@@ -86,7 +96,7 @@ async function getProjects(): Promise<Response> {
             return projectNode?.properties as Project
         })
 
-        return new Response(JSON.stringify(projects), {
+        return new ClientResponse(JSON.stringify(projects), {
             headers: { "Content-Type": "application/json" },
         })
     } catch (error) {
@@ -96,6 +106,11 @@ async function getProjects(): Promise<Response> {
 
 async function createProject(req: Request): Promise<Response> {
     try {
+        const contentLength = req.headers.get("content-length")
+        if (!contentLength || contentLength == "0") {
+            return createErrorResponse("Request Body empty", 400)
+        }
+
         const data = (await req.json()) as Partial<Project>
 
         if (!data.name) {
@@ -131,7 +146,7 @@ async function createProject(req: Request): Promise<Response> {
 
         const project = result.records[0]?.get("p")?.properties as Project
 
-        return new Response(JSON.stringify(project), {
+        return new ClientResponse(JSON.stringify(project), {
             status: 201,
             headers: { "Content-Type": "application/json" },
         })
@@ -156,7 +171,7 @@ async function getProject(id: string): Promise<Response> {
 
         const project = result.records[0]?.get("p")?.properties as Project
 
-        return new Response(JSON.stringify(project), {
+        return new ClientResponse(JSON.stringify(project), {
             headers: { "Content-Type": "application/json" },
         })
     } catch (error) {
@@ -178,7 +193,7 @@ async function getProjectRequirements(projectId: string): Promise<Response> {
             return record.get("r")?.properties as Requirement
         })
 
-        return new Response(JSON.stringify(requirements), {
+        return new ClientResponse(JSON.stringify(requirements), {
             headers: { "Content-Type": "application/json" },
         })
     } catch (error) {
@@ -189,6 +204,11 @@ async function getProjectRequirements(projectId: string): Promise<Response> {
 // Requirement handlers
 async function createRequirement(req: Request): Promise<Response> {
     try {
+        const contentLength = req.headers.get("content-length")
+        if (!contentLength || contentLength == "0") {
+            return createErrorResponse("Request Body empty", 400)
+        }
+
         const data = (await req.json()) as Partial<Requirement> & {
             projectId: string
         }
@@ -254,7 +274,7 @@ async function createRequirement(req: Request): Promise<Response> {
         const requirement = result.records[0]?.get("r")
             ?.properties as Requirement
 
-        return new Response(JSON.stringify(requirement), {
+        return new ClientResponse(JSON.stringify(requirement), {
             status: 201,
             headers: { "Content-Type": "application/json" },
         })
@@ -280,7 +300,7 @@ async function getRequirement(id: string): Promise<Response> {
         const requirement = result.records[0]?.get("r")
             ?.properties as Requirement
 
-        return new Response(JSON.stringify(requirement), {
+        return new ClientResponse(JSON.stringify(requirement), {
             headers: { "Content-Type": "application/json" },
         })
     } catch (error) {
@@ -302,7 +322,7 @@ async function getRequirementTasks(requirementId: string): Promise<Response> {
             return record.get("t")?.properties as Task
         })
 
-        return new Response(JSON.stringify(tasks), {
+        return new ClientResponse(JSON.stringify(tasks), {
             headers: { "Content-Type": "application/json" },
         })
     } catch (error) {
@@ -312,6 +332,11 @@ async function getRequirementTasks(requirementId: string): Promise<Response> {
 
 async function updateRequirement(id: string, req: Request): Promise<Response> {
     try {
+        const contentLength = req.headers.get("content-length")
+        if (!contentLength || contentLength == "0") {
+            return createErrorResponse("Request Body empty", 400)
+        }
+
         const data = (await req.json()) as Partial<Requirement>
 
         // Ensure the requirement exists
@@ -352,7 +377,7 @@ async function updateRequirement(id: string, req: Request): Promise<Response> {
         const requirement = result.records[0]?.get("r")
             ?.properties as Requirement
 
-        return new Response(JSON.stringify(requirement), {
+        return new ClientResponse(JSON.stringify(requirement), {
             headers: { "Content-Type": "application/json" },
         })
     } catch (error) {
@@ -376,7 +401,7 @@ async function getChildrenRequirements(
             return record.get("child")?.properties as Requirement
         })
 
-        return new Response(JSON.stringify(children), {
+        return new ClientResponse(JSON.stringify(children), {
             headers: { "Content-Type": "application/json" },
         })
     } catch (error) {
@@ -400,7 +425,7 @@ async function getRelatedRequirements(
             return record.get("related")?.properties as Requirement
         })
 
-        return new Response(JSON.stringify(related), {
+        return new ClientResponse(JSON.stringify(related), {
             headers: { "Content-Type": "application/json" },
         })
     } catch (error) {
@@ -411,6 +436,11 @@ async function getRelatedRequirements(
 // Task handlers
 async function createTask(req: Request): Promise<Response> {
     try {
+        const contentLength = req.headers.get("content-length")
+        if (!contentLength || contentLength == "0") {
+            return createErrorResponse("Request Body empty", 400)
+        }
+
         const data = (await req.json()) as Partial<Task> & {
             requirementId: string
         }
@@ -477,7 +507,7 @@ async function createTask(req: Request): Promise<Response> {
 
         const task = result.records[0]?.get("t")?.properties as Task
 
-        return new Response(JSON.stringify(task), {
+        return new ClientResponse(JSON.stringify(task), {
             status: 201,
             headers: { "Content-Type": "application/json" },
         })
@@ -488,6 +518,11 @@ async function createTask(req: Request): Promise<Response> {
 
 async function updateTask(id: string, req: Request): Promise<Response> {
     try {
+        const contentLength = req.headers.get("content-length")
+        if (!contentLength || contentLength == "0") {
+            return createErrorResponse("Request Body empty", 400)
+        }
+
         const data = (await req.json()) as Partial<Task>
 
         // Ensure the task exists
@@ -527,7 +562,7 @@ async function updateTask(id: string, req: Request): Promise<Response> {
         const result = await db.executeQuery(updateQuery, params)
         const task = result.records[0]?.get("t")?.properties as Task
 
-        return new Response(JSON.stringify(task), {
+        return new ClientResponse(JSON.stringify(task), {
             headers: { "Content-Type": "application/json" },
         })
     } catch (error) {
@@ -592,7 +627,7 @@ async function getRequirementCoverage(projectId: string): Promise<Response> {
             requirementDetails,
         }
 
-        return new Response(JSON.stringify(report), {
+        return new ClientResponse(JSON.stringify(report), {
             headers: { "Content-Type": "application/json" },
         })
     } catch (error) {

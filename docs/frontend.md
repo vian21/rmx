@@ -2,14 +2,19 @@
 
 - React: https://react.dev/
 - NVL(@neo4j-nvl/react): https://neo4j.com/docs/nvl/current/react-wrappers/
+- TailwindCSS
 
 ## Design
+
+- The front will primarily be used to display the state of our project, track requirements and task
+- It will call the backend at `process.env.API`
 
 ### Color palette
 
 - Palette: https://coolors.co/e5d9f2-f5efff-cdc1ff-a594f9-7371fc
 
 - Ordered by importance and contrast
+- These are also declared in tailwind for easy access
 
 ```css
 --pale-purple: hsla(269, 49%, 90%, 1);
@@ -22,6 +27,7 @@
 ## Routes
 
 - `/projects`
+    - calls `process.env.API/projects` to fetch projects
     - main page with all projects listed in cards
     - has navbar on top
     - Card with plus button to create a new project
@@ -56,3 +62,4 @@
         - `Visualize`
         - `Trace`
         - `Task`
+- `Card` (pops: {title: string, img?:string, desc?:string})
