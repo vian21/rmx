@@ -16,6 +16,15 @@
     width: 100%;
 }
 
+/* Default display mode settings */
+[data-display-mode="screen"] {
+    display: block;
+}
+
+[data-display-mode="print"] {
+    display: none;
+}
+
 .print-hidden {
     display: none !important;
     width: 0 !important;
@@ -76,5 +85,15 @@ body.printing .flex {
     .print-container {
         width: 100% !important;
         max-width: 100% !important;
+    }
+
+    /* Show/hide elements based on display mode */
+    [data-display-mode="screen"] {
+        display: none !important;
+    }
+
+    [data-display-mode="print"] {
+        display: block !important;
+        color: #000 !important;
     }
 }

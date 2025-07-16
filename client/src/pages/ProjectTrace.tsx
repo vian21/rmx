@@ -66,15 +66,24 @@ export function ProjectTracePage() {
             header: "Dependency",
             accessor: (item: RequirementTrace) =>
                 item.dependency.length > 0 ? (
-                    item.dependency.map((dep, i) => (
-                        <span
-                            key={i}
-                            className="px-2 py-1 bg-periwinkle dark:bg-gray-700 rounded-md text-sm"
-                            title={dep.title}
-                        >
-                            {dep.displayId}
-                        </span>
-                    ))
+                    <>
+                        <div data-display-mode="screen">
+                            {item.dependency.map((dep, i) => (
+                                <span
+                                    key={i}
+                                    className="px-2 py-1 bg-periwinkle dark:bg-gray-700 rounded-md text-sm mr-1 mb-1"
+                                    title={dep.title}
+                                >
+                                    {dep.displayId}
+                                </span>
+                            ))}
+                        </div>
+                        <div data-display-mode="print">
+                            {item.dependency
+                                .map((dep) => dep.displayId)
+                                .join(", ")}
+                        </div>
+                    </>
                 ) : (
                     <span className="text-gray-500 dark:text-gray-400">
                         None
@@ -85,30 +94,42 @@ export function ProjectTracePage() {
         {
             header: "Children",
             accessor: (item: RequirementTrace) => (
-                <div className="flex flex-wrap gap-2">
+                <>
                     {item.children.length > 0 ? (
-                        item.children.map((child, i) => (
-                            <span
-                                key={i}
-                                className="px-2 py-1 bg-periwinkle dark:bg-gray-700 rounded-md text-sm"
-                                title={child.title}
-                            >
-                                {child.displayId}
-                            </span>
-                        ))
+                        <>
+                            <div data-display-mode="screen">
+                                {item.children.map((child, i) => (
+                                    <span
+                                        key={i}
+                                        className="px-2 py-1 bg-periwinkle dark:bg-gray-700 rounded-md text-sm mr-1 mb-1"
+                                        title={child.title}
+                                    >
+                                        {child.displayId}
+                                    </span>
+                                ))}
+                            </div>
+                            <div data-display-mode="print">
+                                {item.children
+                                    .map((child) => child.displayId)
+                                    .join(", ")}
+                            </div>
+                        </>
                     ) : (
                         <span className="text-gray-500 dark:text-gray-400">
                             None
                         </span>
                     )}
-                </div>
+                </>
             ),
             width: "14%",
         },
     ]
 
     const handlePrint = () => {
+        // Add print mode classes
         document.body.classList.add("printing")
+        document.documentElement.classList.add("print-mode")
+
         const sidebar = document.querySelector("aside")
         const navbar = document.querySelector("nav")
 
@@ -121,6 +142,8 @@ export function ProjectTracePage() {
         // Remove classes after printing
         setTimeout(() => {
             document.body.classList.remove("printing")
+            document.documentElement.classList.remove("print-mode")
+
             if (sidebar) sidebar.classList.remove("print-hidden")
             if (navbar) navbar.classList.remove("print-hidden")
         }, 500)
