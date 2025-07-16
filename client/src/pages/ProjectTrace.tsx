@@ -4,9 +4,16 @@ import { Layout, Table, Button } from "../components"
 
 interface RequirementTrace {
     id: string
+    displayId: string
     title: string
-    dependency: string | null
-    children: string[]
+    dependency: {
+        displayId: string
+        title: string
+    }[]
+    children: {
+        displayId: string
+        title: string
+    }[]
 }
 
 export function ProjectTracePage() {
@@ -27,7 +34,7 @@ export function ProjectTracePage() {
             )
 
             if (!response.ok) {
-                throw new Error("Failed to fetch traceability data")
+                return setError("Failed to fetch traceability data")
             }
 
             const data = await response.json()
@@ -46,7 +53,7 @@ export function ProjectTracePage() {
     const columns = [
         {
             header: "ID",
-            accessor: (item: RequirementTrace) => item.id,
+            accessor: (item: RequirementTrace) => item.displayId,
             width: "120px",
         },
         {
@@ -56,10 +63,16 @@ export function ProjectTracePage() {
         {
             header: "Dependency",
             accessor: (item: RequirementTrace) =>
-                item.dependency ? (
-                    <span className="px-2 py-1 bg-pale-purple dark:bg-gray-700 rounded-md text-sm">
-                        {item.dependency}
-                    </span>
+                item.dependency.length > 0 ? (
+                    item.dependency.map((dep, i) => (
+                        <span
+                            key={i}
+                            className="px-2 py-1 bg-periwinkle dark:bg-gray-700 rounded-md text-sm"
+                            title={dep.title}
+                        >
+                            {dep.displayId}
+                        </span>
+                    ))
                 ) : (
                     <span className="text-gray-500 dark:text-gray-400">
                         None
@@ -71,12 +84,13 @@ export function ProjectTracePage() {
             accessor: (item: RequirementTrace) => (
                 <div className="flex flex-wrap gap-2">
                     {item.children.length > 0 ? (
-                        item.children.map((child) => (
+                        item.children.map((child, i) => (
                             <span
-                                key={child}
+                                key={i}
                                 className="px-2 py-1 bg-periwinkle dark:bg-gray-700 rounded-md text-sm"
+                                title={child.title}
                             >
-                                {child}
+                                {child.displayId}
                             </span>
                         ))
                     ) : (
@@ -113,7 +127,7 @@ export function ProjectTracePage() {
                     <Table
                         columns={columns}
                         data={requirements}
-                        keyExtractor={(item) => item.id}
+                        keyExtractor={(item) => item.displayId}
                     />
                 )}
             </div>

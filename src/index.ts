@@ -80,6 +80,39 @@ const server = Bun.serve({
             },
         },
 
+        // Graph and Traceability endpoints
+        "/api/projects/:id/graph": {
+            GET: (req) => {
+                const url = new URL(req.url)
+                const depth = parseInt(url.searchParams.get("depth") ?? "2")
+
+                const entityTypes = url.searchParams
+                    .get("entityTypes")
+                    ?.split(",")
+                const relationshipTypes = url.searchParams
+                    .get("relationshipTypes")
+                    ?.split(",")
+
+                return getProjectGraph(
+                    req.params.id,
+                    depth,
+                    entityTypes,
+                    relationshipTypes
+                )
+            },
+        },
+
+        "/api/projects/:id/trace": {
+            GET: (req) => {
+                const url = new URL(req.url)
+
+                const includeTasks =
+                    url.searchParams.get("includeTasks") === "true"
+
+                return getProjectTrace(req.params.id, includeTasks)
+            },
+        },
+
         // Preflight CORS requests
         "/api/*": {
             OPTIONS: () => new ClientResponse(""),
@@ -284,7 +317,7 @@ async function createRequirement(req: Request): Promise<Response> {
                 description: data.description || "",
                 type: data.type || RequirementType.FUNCTIONAL,
                 priority: data.priority,
-                status: data.status || "DRAFT",
+                status: data.status || RequirementStatus.DRAFT,
                 createdAt: timestamp,
                 updatedAt: timestamp,
                 version: "1.0",
@@ -486,7 +519,7 @@ async function getRelatedRequirements(
             `
             MATCH (r:Requirement {id: $requirementId})-[:DEPENDS_ON]-(related:Requirement)
             RETURN related
-        `,
+            `,
             { requirementId }
         )
 
@@ -550,7 +583,7 @@ async function getProjectTasks(): Promise<Response> {
             `
             MATCH (t)-[:SATISFIES]->(r:Requirement)
             RETURN t
-        `
+            `
         )
 
         const tasks = result.records.map((record) => {
@@ -592,7 +625,7 @@ async function createTask(req: Request): Promise<Response> {
             `
             MATCH (r:Requirement {id: $requirementId})
             RETURN r
-        `,
+            `,
             { requirementId: data.requirementId }
         )
 
@@ -643,7 +676,7 @@ async function createTask(req: Request): Promise<Response> {
             })
             CREATE (t)-[:SATISFIES]->(r)
             RETURN t
-        `,
+            `,
             {
                 projectId: projectId,
                 requirementId: data.requirementId,
@@ -682,7 +715,7 @@ async function updateTask(id: string, req: Request): Promise<Response> {
             `
             MATCH (t:Task {id: $id})
             RETURN t
-        `,
+            `,
             { id }
         )
 
@@ -709,8 +742,7 @@ async function updateTask(id: string, req: Request): Promise<Response> {
             MATCH (t:Task {id: $id})
             SET ${updateParts.join(", ")}
             RETURN t
-        `
-
+            `
         const result = await db.executeQuery(updateQuery, params)
         const task = result.records[0]?.get("t")?.properties as Task
 
@@ -730,7 +762,7 @@ async function getRequirementCoverage(projectId: string): Promise<Response> {
             `
             MATCH (p:Project {id: $projectId})
             RETURN p
-        `,
+            `,
             { projectId }
         )
 
@@ -743,7 +775,7 @@ async function getRequirementCoverage(projectId: string): Promise<Response> {
             `
             MATCH (p:Project {id: $projectId})-[:HAS_REQUIREMENT]->(r:Requirement)
             RETURN count(r) as total
-        `,
+            `,
             { projectId }
         )
 
@@ -755,7 +787,7 @@ async function getRequirementCoverage(projectId: string): Promise<Response> {
             `
             MATCH (p:Project {id: $projectId})-[:HAS_REQUIREMENT]->(r:Requirement)<-[:SATISFIES]-(t:Task)
             RETURN r.id as id, r.title as title, count(t) as taskCount
-        `,
+            `,
             { projectId }
         )
 
@@ -786,6 +818,196 @@ async function getRequirementCoverage(projectId: string): Promise<Response> {
         return handleDatabaseError(error)
     }
 }
+// Project Trace handler
+async function getProjectTrace(
+    projectId: string,
+    includeTasks: boolean = false
+): Promise<Response> {
+    try {
+        // Check if project exists
+        const projectCheck = await db.executeQuery(
+            `
+            MATCH (p:Project {id: $projectId})
+            RETURN p
+            `,
+            { projectId }
+        )
+
+        if (projectCheck.records.length === 0) {
+            return createErrorResponse("Project not found", 404, { projectId })
+        }
+
+        // Get requirements with their basic traceability info
+        const requirementsQuery = await db.executeQuery(
+            `
+            MATCH (p:Project {id: $projectId})
+            MATCH (r:Requirement)
+            WHERE (p)-[:HAS_REQUIREMENT*1..20]->(r)
+               OR (p)-[:HAS_REQUIREMENT*1..20]->()-[:HAS_SUB_REQUIREMENT*1..20]->(r)
+            OPTIONAL MATCH (r)-[:DEPENDS_ON]->(dependency:Requirement)
+            OPTIONAL MATCH (r)-[:HAS_SUB_REQUIREMENT]->(child:Requirement)
+            RETURN
+                r.id as id,
+                r.displayId as displayId,
+                r.title as title,
+                collect(DISTINCT CASE
+                    WHEN dependency IS NOT NULL
+                    THEN {displayId: dependency.displayId, title: dependency.title}
+                    ELSE NULL
+                END) as dependencies,
+                collect(DISTINCT CASE
+                    WHEN child IS NOT NULL
+                    THEN {displayId: child.displayId, title: child.title}
+                    ELSE NULL
+                END) as children
+            ORDER BY r.displayId
+            `,
+            { projectId }
+        )
+
+        // Transform results to match the RequirementTrace interface
+        const requirements = requirementsQuery.records.map((record) => {
+            return {
+                id: record.get("id"),
+                displayId: record.get("displayId"),
+                title: record.get("title"),
+                dependency: record
+                    .get("dependencies")
+                    .filter((dep) => dep !== null), // Filter out null values
+                children: record
+                    .get("children")
+                    .filter((child) => child !== null), // Filter out null values
+            }
+        })
+        return new ClientResponse(JSON.stringify(requirements), {
+            headers: { "Content-Type": "application/json" },
+        })
+    } catch (error) {
+        return handleDatabaseError(error)
+    }
+}
+
+// Project Graph handler
+async function getProjectGraph(
+    projectId: string,
+    depth: number = 2,
+    entityTypes: string[] | null = null,
+    relationshipTypes: string[] | null = null
+): Promise<Response> {
+    try {
+        // Validate depth parameter
+        if (depth < 1 || depth > 5) {
+            return createErrorResponse("Depth must be between 1 and 5", 400, {
+                providedDepth: depth,
+            })
+        }
+
+        // Check if project exists
+        const projectCheck = await db.executeQuery(
+            `
+            MATCH (p:Project {id: $projectId})
+            RETURN p
+            `,
+            { projectId }
+        )
+
+        if (projectCheck.records.length === 0) {
+            return createErrorResponse("Project not found", 404, { projectId })
+        }
+
+        // Build the Cypher query
+        let cypher = `
+            MATCH (p:Project {id: $projectId})
+            OPTIONAL MATCH path = (p)-[r*1..${depth}]-(n)
+            WITH p, relationships(path) as rels, nodes(path) as nodes
+            UNWIND nodes as node
+            WITH DISTINCT node
+        `
+
+        // Filter by entity types if provided
+        if (entityTypes && entityTypes.length > 0) {
+            const labelFilters = entityTypes
+                .map((type) => `node:${type}`)
+                .join(" OR ")
+            cypher += `WHERE ${labelFilters}\n`
+        }
+
+        // Return nodes
+        cypher += `
+            WITH collect(DISTINCT {
+                id: elementId(node),
+                labels: labels(node),
+                properties: properties(node)
+            }) as nodes
+        `
+
+        // Get relationships
+        cypher += `
+            MATCH (n1)-[r]->(n2)
+            WHERE elementId(n1) IN [node IN nodes | node.id]
+            AND elementId(n2) IN [node IN nodes | node.id]
+        `
+
+        // Filter by relationship types if provided
+        if (relationshipTypes && relationshipTypes.length > 0) {
+            const relTypeFilter = relationshipTypes
+                .map((type) => `type(r) = '${type}'`)
+                .join(" OR ")
+            cypher += `AND (${relTypeFilter})\n`
+        }
+
+        // Return relationships
+        cypher += `
+            WITH nodes, collect(DISTINCT {
+                id: elementId(r),
+                type: type(r),
+                startNode: elementId(startNode(r)),
+                endNode: elementId(endNode(r)),
+                properties: properties(r)
+            }) as relationships
+            RETURN nodes, relationships
+        `
+
+        // Execute the query
+        const result = await db.executeQuery(cypher, {
+            projectId,
+        })
+
+        // Format the response to match the expected structure in the frontend
+        const rawNodes = result.records[0]?.get("nodes") || []
+        const rawRelationships = result.records[0]?.get("relationships") || []
+
+        // Process nodes to match the frontend interface
+        const nodes = rawNodes.map((node) => ({
+            id: node.id,
+            labels: node.labels,
+            properties: node.properties,
+        }))
+
+        // Process relationships to match the frontend interface
+        const relationships = rawRelationships.map((rel) => ({
+            id: rel.id,
+            type: rel.type,
+            startNode: rel.startNode,
+            endNode: rel.endNode,
+            properties: rel.properties,
+        }))
+
+        // Build the response object - only include nodes and relationships in the main response
+        // to match the frontend's expected interface
+        const response = {
+            nodes,
+            relationships,
+        }
+
+        return new ClientResponse(JSON.stringify(response), {
+            headers: { "Content-Type": "application/json" },
+        })
+    } catch (error) {
+        return handleDatabaseError(error)
+    }
+}
+
 // Clean up on exit
 process.on("exit", async () => {
     try {

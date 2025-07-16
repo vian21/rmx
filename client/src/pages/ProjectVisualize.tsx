@@ -107,7 +107,7 @@ export function ProjectVisualizePage() {
                         step="1"
                         value={depth}
                         onChange={(e) => setDepth(parseInt(e.target.value))}
-                        className="w-full h-2 bg-periwinkle rounded-lg appearance-none cursor-pointer"
+                        className="w-80 h-2 rounded-lg cursor-pointer"
                     />
                 </div>
 
