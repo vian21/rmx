@@ -5,7 +5,7 @@ export function SideBar() {
     const isViewingProject = !!id
 
     return (
-        <aside className="bg-pale-purple dark:bg-gray-800 w-64 min-h-screen shadow-md p-4">
+        <aside className="bg-pale-purple dark:bg-gray-800 w-64 min-h-screen shadow-md p-4 print:hidden">
             <div className="flex flex-col space-y-6">
                 <Link
                     to="/projects"

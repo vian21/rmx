@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useParams } from "react-router"
 import { Layout, Table, Button } from "../components"
 
@@ -21,6 +21,7 @@ export function ProjectTracePage() {
     const [requirements, setRequirements] = useState<RequirementTrace[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
+    const printContainerRef = useRef<HTMLDivElement>(null)
 
     useEffect(() => {
         fetchTraceability()
@@ -54,11 +55,12 @@ export function ProjectTracePage() {
         {
             header: "ID",
             accessor: (item: RequirementTrace) => item.displayId,
-            width: "120px",
+            width: "12%",
         },
         {
             header: "Title",
             accessor: (item: RequirementTrace) => item.title,
+            width: "60%",
         },
         {
             header: "Dependency",
@@ -78,6 +80,7 @@ export function ProjectTracePage() {
                         None
                     </span>
                 ),
+            width: "14%",
         },
         {
             header: "Children",
@@ -100,17 +103,37 @@ export function ProjectTracePage() {
                     )}
                 </div>
             ),
+            width: "14%",
         },
     ]
 
+    const handlePrint = () => {
+        document.body.classList.add("printing")
+        const sidebar = document.querySelector("aside")
+        const navbar = document.querySelector("nav")
+
+        if (sidebar) sidebar.classList.add("print-hidden")
+        if (navbar) navbar.classList.add("print-hidden")
+
+        // Print the document
+        window.print()
+
+        // Remove classes after printing
+        setTimeout(() => {
+            document.body.classList.remove("printing")
+            if (sidebar) sidebar.classList.remove("print-hidden")
+            if (navbar) navbar.classList.remove("print-hidden")
+        }, 500)
+    }
+
     return (
-        <Layout>
-            <div>
+        <Layout showSidebar={true}>
+            <div className="print-container" ref={printContainerRef}>
                 <div className="flex justify-between items-center mb-6">
                     <h1 className="text-2xl font-bold text-medium-slate-blue dark:text-periwinkle">
                         Requirements Traceability
                     </h1>
-                    <Button onClick={() => window.print()}>
+                    <Button className="print-hide" onClick={handlePrint}>
                         Export as PDF
                     </Button>
                 </div>
@@ -124,11 +147,13 @@ export function ProjectTracePage() {
                         <p>{error}</p>
                     </div>
                 ) : (
-                    <Table
-                        columns={columns}
-                        data={requirements}
-                        keyExtractor={(item) => item.displayId}
-                    />
+                    <div className="w-full overflow-x-auto print:overflow-visible">
+                        <Table
+                            columns={columns}
+                            data={requirements}
+                            keyExtractor={(item) => item.displayId}
+                        />
+                    </div>
                 )}
             </div>
         </Layout>

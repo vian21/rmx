@@ -12,18 +12,21 @@ interface TableProps<T> {
 
 export function Table<T>({ columns, data, keyExtractor }: TableProps<T>) {
     return (
-        <div className="overflow-x-auto rounded-lg shadow">
-            <table className="min-w-full divide-y divide-periwinkle dark:divide-gray-700">
+        <div className="overflow-x-auto rounded-lg shadow print:overflow-visible print:shadow-none">
+            <table className="min-w-full divide-y divide-periwinkle dark:divide-gray-700 print:w-full print:table-fixed print:border print:border-gray-300">
                 <thead className="bg-pale-purple dark:bg-gray-800">
                     <tr>
                         {columns.map((column, index) => (
                             <th
                                 key={index}
                                 scope="col"
-                                className="px-6 py-3 text-left text-xs font-medium text-medium-slate-blue dark:text-periwinkle uppercase tracking-wider"
+                                className="px-6 py-3 text-left text-xs font-medium text-medium-slate-blue dark:text-periwinkle uppercase tracking-wider print:border print:border-gray-300"
                                 style={
                                     column.width
-                                        ? { width: column.width }
+                                        ? {
+                                              width: column.width,
+                                              minWidth: column.width,
+                                          }
                                         : undefined
                                 }
                             >
@@ -41,7 +44,7 @@ export function Table<T>({ columns, data, keyExtractor }: TableProps<T>) {
                             {columns.map((column, index) => (
                                 <td
                                     key={index}
-                                    className="px-6 py-4 whitespace-nowrap text-sm text-gray-800 dark:text-gray-200"
+                                    className="px-6 py-4 whitespace-nowrap text-sm text-gray-800 dark:text-gray-200 print:whitespace-normal print:border print:border-gray-300"
                                 >
                                     {column.accessor(item)}
                                 </td>
@@ -52,7 +55,7 @@ export function Table<T>({ columns, data, keyExtractor }: TableProps<T>) {
                         <tr>
                             <td
                                 colSpan={columns.length}
-                                className="px-6 py-8 text-center text-sm text-gray-500 dark:text-gray-400"
+                                className="px-6 py-8 text-center text-sm text-gray-500 dark:text-gray-400 print:border print:border-gray-300"
                             >
                                 No data available
                             </td>
