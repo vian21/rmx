@@ -1,9 +1,19 @@
 import { useState, useEffect } from "react"
-import { useParams } from "react-router-dom"
-import { Layout, Table, Button, Modal, Input, TextArea } from "../components"
+import { useParams } from "react-router"
+import {
+    Layout,
+    Table,
+    Button,
+    Modal,
+    Input,
+    TextArea,
+    SearchableDropdown,
+} from "../components"
+import { TaskStatus } from "@/lib/utils"
 
 interface Task {
     id: string
+    displayId: string
     title: string
     description: string
     requirementId: string
@@ -13,23 +23,28 @@ interface Task {
 
 interface Requirement {
     id: string
+    displayId: string
     title: string
 }
 
 export function ProjectTasksPage() {
     const { id: projectId } = useParams<{ id: string }>()
+
     const [tasks, setTasks] = useState<Task[]>([])
     const [requirements, setRequirements] = useState<Requirement[]>([])
+
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [showModal, setShowModal] = useState(false)
-    const [formData, setFormData] = useState({
-        title: "",
-        description: "",
-        requirementId: "",
-        assignee: "",
-        status: "todo",
+
+    const [parentId, setParentId] = useState({
+        name: "",
+        id: "",
     })
+
+    if (!projectId) {
+        return <div>Project not found!</div>
+    }
 
     useEffect(() => {
         Promise.all([fetchTasks(), fetchRequirements()]).then(() =>
@@ -53,36 +68,6 @@ export function ProjectTasksPage() {
         } catch (err) {
             console.error("Error fetching tasks:", err)
             setError("Failed to load tasks. Please try again later.")
-
-            // Sample data for development
-            setTasks([
-                {
-                    id: "TASK-001",
-                    title: "Implement Login Form",
-                    description:
-                        "Create a login form with email and password fields",
-                    requirementId: "REQ-001",
-                    assignee: "John Doe",
-                    status: "done",
-                },
-                {
-                    id: "TASK-002",
-                    title: "Implement Registration Form",
-                    description: "Create a registration form with validation",
-                    requirementId: "REQ-003",
-                    assignee: "Jane Smith",
-                    status: "in-progress",
-                },
-                {
-                    id: "TASK-003",
-                    title: "Setup Dashboard Layout",
-                    description:
-                        "Create responsive dashboard layout with sidebar",
-                    requirementId: "REQ-002",
-                    assignee: "",
-                    status: "todo",
-                },
-            ])
         }
     }
 
@@ -100,30 +85,26 @@ export function ProjectTasksPage() {
             setRequirements(data)
         } catch (err) {
             console.error("Error fetching requirements:", err)
-
-            // Sample data for development
-            setRequirements([
-                { id: "REQ-001", title: "User Authentication" },
-                { id: "REQ-002", title: "Project Dashboard" },
-                { id: "REQ-003", title: "User Registration" },
-            ])
+            setError("Error fetching requirements:" + err)
         }
     }
 
-    const handleCreateTask = async (e: React.FormEvent) => {
-        e.preventDefault()
+    const handleCreateTask = async (form: FormData) => {
+        let data: Record<string, string> = {}
+        for (const row of form.entries()) {
+            data[row[0]] = row[1]
+        }
+
+        data["requirementId"] = parentId.id
 
         try {
-            const response = await fetch(
-                `${process.env.PUBLIC_API}/projects/${projectId}/tasks`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify(formData),
-                }
-            )
+            const response = await fetch(`${process.env.PUBLIC_API}/tasks`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(data),
+            })
 
             if (!response.ok) {
                 throw new Error("Failed to create task")
@@ -132,48 +113,22 @@ export function ProjectTasksPage() {
             const newTask = await response.json()
             setTasks((prev) => [...prev, newTask])
             setShowModal(false)
-            resetForm()
         } catch (err) {
             console.error("Error creating task:", err)
-
-            // For development, add a mock task with a random ID
-            const mockTask = {
-                id: `TASK-${Math.floor(Math.random() * 1000)
-                    .toString()
-                    .padStart(3, "0")}`,
-                ...formData,
-            } as Task
-
-            setTasks((prev) => [...prev, mockTask])
+            setError("Error creating task:" + err)
             setShowModal(false)
-            resetForm()
         }
-    }
-
-    const resetForm = () => {
-        setFormData({
-            title: "",
-            description: "",
-            requirementId: "",
-            assignee: "",
-            status: "todo",
-        })
-    }
-
-    const handleChange = (
-        e: React.ChangeEvent<
-            HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-        >
-    ) => {
-        const { name, value } = e.target
-        setFormData((prev) => ({ ...prev, [name]: value }))
     }
 
     const columns = [
         {
             header: "ID",
-            accessor: (item: Task) => item.id,
-            width: "100px",
+            accessor: (item: Task) => (
+                <span className="font-mono text-xs bg-periwinkle px-2 py-1 rounded-full text-medium-slate-blue">
+                    {item.displayId}
+                </span>
+            ),
+            width: "120px",
         },
         {
             header: "Title",
@@ -190,9 +145,12 @@ export function ProjectTasksPage() {
                     (r) => r.id === item.requirementId
                 )
                 return req ? (
-                    <span className="px-2 py-1 bg-pale-purple dark:bg-gray-700 rounded-md text-sm">
-                        {req.title} ({item.requirementId})
-                    </span>
+                    <div className="flex items-center">
+                        <span className="font-mono text-xs bg-periwinkle px-2 py-1 rounded-full text-medium-slate-blue mr-2">
+                            {req.displayId}
+                        </span>
+                        <span className="text-sm">{req.title}</span>
+                    </div>
                 ) : (
                     item.requirementId
                 )
@@ -259,12 +217,10 @@ export function ProjectTasksPage() {
                 onClose={() => setShowModal(false)}
                 title="Create New Task"
             >
-                <form onSubmit={handleCreateTask}>
+                <form action={handleCreateTask}>
                     <Input
                         name="title"
                         label="Task Title"
-                        value={formData.title}
-                        onChange={handleChange}
                         placeholder="Enter task title"
                         required
                         fullWidth
@@ -272,53 +228,40 @@ export function ProjectTasksPage() {
                     <TextArea
                         name="description"
                         label="Description"
-                        value={formData.description}
-                        onChange={handleChange}
                         placeholder="Enter task description"
-                        required
                         fullWidth
                     />
-                    <div className="mb-4">
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                            Requirement
-                        </label>
-                        <select
-                            name="requirementId"
-                            value={formData.requirementId}
-                            onChange={handleChange}
-                            className="w-full border-2 border-pale-purple dark:border-gray-600 rounded-md px-4 py-2 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 focus:border-medium-slate-blue dark:focus:border-tropical-indigo focus:outline-none"
-                            required
-                        >
-                            <option value="">Select a requirement</option>
-                            {requirements.map((req) => (
-                                <option key={req.id} value={req.id}>
-                                    {req.title} ({req.id})
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+
+                    <SearchableDropdown
+                        label="Requirement"
+                        projectId={projectId}
+                        value={parentId.name}
+                        onChange={setParentId}
+                        placeholder="Search for a requirement..."
+                        required
+                    />
+
                     <Input
                         name="assignee"
                         label="Assignee"
-                        value={formData.assignee}
-                        onChange={handleChange}
                         placeholder="Enter assignee name (optional)"
                         fullWidth
                     />
+
                     <div className="mb-4">
                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                             Status
                         </label>
                         <select
                             name="status"
-                            value={formData.status}
-                            onChange={handleChange}
                             className="w-full border-2 border-pale-purple dark:border-gray-600 rounded-md px-4 py-2 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 focus:border-medium-slate-blue dark:focus:border-tropical-indigo focus:outline-none"
+                            defaultValue={TaskStatus.TODO}
                         >
-                            <option value="todo">To Do</option>
-                            <option value="in-progress">In Progress</option>
-                            <option value="done">Done</option>
-                            <option value="blocked">Blocked</option>
+                            {Object.values(TaskStatus).map((priority) => (
+                                <option key={priority} value={priority}>
+                                    {priority}
+                                </option>
+                            ))}
                         </select>
                     </div>
                     <div className="flex justify-end space-x-4 mt-6">

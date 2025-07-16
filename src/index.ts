@@ -1,3 +1,8 @@
+import {
+    RequirementStatus,
+    RequirementType,
+    TaskStatus,
+} from "../client/src/lib/utils"
 import db from "./db"
 import {
     ClientResponse,
@@ -11,7 +16,6 @@ const server = Bun.serve({
 
     // New routes syntax for cleaner routing
     routes: {
-        // Basic API info endpoint
         "/api": new ClientResponse("Welcome to our API"),
 
         // Projects endpoints
@@ -51,9 +55,9 @@ const server = Bun.serve({
         },
 
         // Tasks endpoints
-        /* "/api/projects/:id/requirements": {
-            GET: (req) => getProjectTasks(req.params.id),
-        }, */
+        "/api/projects/:id/tasks": {
+            GET: () => getProjectTasks(),
+        },
 
         "/api/tasks": {
             POST: createTask,
@@ -66,6 +70,14 @@ const server = Bun.serve({
         // Coverage endpoint
         "/api/coverage/:projectId": {
             GET: (req) => getRequirementCoverage(req.params.projectId),
+        },
+
+        // Search endpoints
+        "/api/projects/:id/search/requirements": {
+            GET: (req) => {
+                const url = new URL(req.url)
+                return searchRequirements(req.params.id, url.searchParams)
+            },
         },
 
         // Preflight CORS requests
@@ -129,7 +141,9 @@ async function createProject(req: Request): Promise<Response> {
                 createdAt: $createdAt,
                 updatedAt: $updatedAt,
                 status: $status,
-                owner: $owner
+                owner: $owner,
+                requirementCount: $requirementCount,
+                taskCount: $taskCount
             })
             RETURN p
         `,
@@ -141,6 +155,8 @@ async function createProject(req: Request): Promise<Response> {
                 updatedAt: timestamp,
                 status: data.status || "ACTIVE",
                 owner: data.owner || "",
+                requirementCount: 0,
+                taskCount: 0,
             }
         )
 
@@ -211,11 +227,13 @@ async function createRequirement(req: Request): Promise<Response> {
 
         const data = (await req.json()) as Partial<Requirement> & {
             projectId: string
+            parentId: string
+            dependsOn?: string[] // Array of UUIDs
         }
 
-        if (!data.title || !data.projectId) {
+        if (!data.title || !data.projectId || !data.parentId) {
             return createErrorResponse(
-                "Requirement title and projectId are required",
+                "Requirement title, projectId and parentId are required",
                 400,
                 data
             )
@@ -224,7 +242,7 @@ async function createRequirement(req: Request): Promise<Response> {
         const timestamp = new Date().toISOString()
         const requirementId = crypto.randomUUID()
 
-        // First, check if the project exists
+        // Preamble: check if the project exists
         const projectCheck = await db.executeQuery(
             `
             MATCH (p:Project {id: $projectId})
@@ -239,12 +257,15 @@ async function createRequirement(req: Request): Promise<Response> {
             })
         }
 
-        // Create the requirement and link it to the project
+        // 1. Create Requirement Node
         const result = await db.executeQuery(
             `
             MATCH (p:Project {id: $projectId})
+            SET p.requirementCount = p.requirementCount + 1
+            WITH p, p.requirementCount AS newCount
             CREATE (r:Requirement {
                 id: $id,
+                displayId: 'REQ-' + newCount,
                 title: $title,
                 description: $description,
                 type: $type,
@@ -252,9 +273,8 @@ async function createRequirement(req: Request): Promise<Response> {
                 status: $status,
                 createdAt: $createdAt,
                 updatedAt: $updatedAt,
-                version: $version,
+                version: $version
             })
-            CREATE (p)-[:HAS_REQUIREMENT]->(r)
             RETURN r
         `,
             {
@@ -262,8 +282,8 @@ async function createRequirement(req: Request): Promise<Response> {
                 id: requirementId,
                 title: data.title,
                 description: data.description || "",
-                type: data.type || "FUNCTIONAL",
-                priority: data.priority || "MEDIUM",
+                type: data.type || RequirementType.FUNCTIONAL,
+                priority: data.priority,
                 status: data.status || "DRAFT",
                 createdAt: timestamp,
                 updatedAt: timestamp,
@@ -273,6 +293,55 @@ async function createRequirement(req: Request): Promise<Response> {
 
         const requirement = result.records[0]?.get("r")
             ?.properties as Requirement
+
+        // 2. Create relationship
+        // Parent is Project
+        if (data.parentId === data.projectId) {
+            await db.executeQuery(
+                `
+                  MATCH (p:Project {id: $projectId})
+                  MATCH (r:Requirement {id: $requirementId})
+                  CREATE (p)-[:HAS_REQUIREMENT]->(r)
+                  RETURN r
+                `,
+                {
+                    projectId: data.projectId,
+                    requirementId: requirementId,
+                }
+            )
+        } else {
+            // Parent is not Project.
+            await db.executeQuery(
+                `
+                    MATCH (parent:Requirement {id: $parentId})
+                    MATCH (child:Requirement {id: $childId})
+                    CREATE (parent)-[:HAS_SUB_REQUIREMENT]->(child)
+                    RETURN child
+                `,
+                {
+                    parentId: data.parentId,
+                    childId: requirementId,
+                }
+            )
+        }
+
+        // 3. Set dependencies
+        if (Array.isArray(data.dependsOn) && data.dependsOn.length > 0) {
+            for (const dependencyId of data.dependsOn) {
+                // Try to find the dependency by ID
+                await db.executeQuery(
+                    `
+                        MATCH (dep:Requirement {id: $depId})
+                        MATCH (req:Requirement {id: $reqId})
+                        CREATE (req)-[:DEPENDS_ON]->(dep)
+                        RETURN re`,
+                    {
+                        depId: dependencyId,
+                        reqId: requirementId,
+                    }
+                )
+            }
+        }
 
         return new ClientResponse(JSON.stringify(requirement), {
             status: 201,
@@ -433,7 +502,69 @@ async function getRelatedRequirements(
     }
 }
 
+// Search for requirements by displayId or title
+async function searchRequirements(
+    projectId: string,
+    queryParams: URLSearchParams
+): Promise<Response> {
+    try {
+        const searchTerm = queryParams.get("q")
+
+        if (!searchTerm || searchTerm.length < 2) {
+            return createErrorResponse(
+                "Search term must be at least 2 characters",
+                400
+            )
+        }
+
+        // Search for requirements by displayId or title
+        const result = await db.executeQuery(
+            `
+            MATCH (p:Project {id: $projectId})-[:HAS_REQUIREMENT*]->(r:Requirement)
+            WHERE toLower(r.displayId) CONTAINS toLower($searchTerm) OR toLower(r.title) CONTAINS toLower($searchTerm)
+            RETURN r
+            LIMIT 10
+            `,
+            {
+                projectId,
+                searchTerm,
+            }
+        )
+
+        const requirements = result.records.map((record) => {
+            return record.get("r")?.properties as Requirement
+        })
+
+        return new ClientResponse(JSON.stringify(requirements), {
+            headers: { "Content-Type": "application/json" },
+        })
+    } catch (error) {
+        return handleDatabaseError(error)
+    }
+}
+
 // Task handlers
+async function getProjectTasks(): Promise<Response> {
+    try {
+        const result = await db.executeQuery(
+            `
+            MATCH (t)-[:SATISFIES]->(r:Requirement)
+            RETURN t
+        `
+        )
+
+        const tasks = result.records.map((record) => {
+            return record.get("t")?.properties as Task
+        })
+
+        return new ClientResponse(JSON.stringify(tasks), {
+            headers: { "Content-Type": "application/json" },
+        })
+    } catch (error) {
+        return handleDatabaseError(error)
+    }
+}
+
 async function createTask(req: Request): Promise<Response> {
     try {
         const contentLength = req.headers.get("content-length")
@@ -471,19 +602,42 @@ async function createTask(req: Request): Promise<Response> {
             })
         }
 
-        // Create the task and link it to the requirement
+        // First get the project for this requirement to update the task counter
+        const projectResult = await db.executeQuery(
+            `
+            MATCH (p:Project)-[:HAS_REQUIREMENT*]->(r:Requirement {id: $requirementId})
+            RETURN p LIMIT 1
+            `,
+            { requirementId: data.requirementId }
+        )
+
+        if (projectResult.records.length === 0) {
+            return createErrorResponse(
+                "Could not find project for requirement",
+                404
+            )
+        }
+
+        const project = projectResult.records[0]?.get("p")
+        if (!project) {
+            return createErrorResponse("Project for requirement not found", 404)
+        }
+        const projectId = project.properties.id
+
+        // Create the task and link it to the requirement, using atomic counter increment
         const result = await db.executeQuery(
             `
+            MATCH (p:Project {id: $projectId})
+            SET p.taskCount = p.taskCount + 1
+            WITH p, p.taskCount AS newCount
             MATCH (r:Requirement {id: $requirementId})
             CREATE (t:Task {
                 id: $id,
+                displayId: 'TASK-' + newCount,
                 title: $title,
                 description: $description,
                 assignee: $assignee,
-                estimatedEffort: $estimatedEffort,
-                actualEffort: $actualEffort,
                 status: $status,
-                dueDate: $dueDate,
                 createdAt: $createdAt,
                 updatedAt: $updatedAt
             })
@@ -491,15 +645,13 @@ async function createTask(req: Request): Promise<Response> {
             RETURN t
         `,
             {
+                projectId: projectId,
                 requirementId: data.requirementId,
                 id: taskId,
                 title: data.title,
                 description: data.description || "",
                 assignee: data.assignee || "",
-                estimatedEffort: data.estimatedEffort || 0,
-                actualEffort: data.actualEffort || 0,
-                status: data.status || "TODO",
-                dueDate: data.dueDate || "",
+                status: data.status || TaskStatus.TODO,
                 createdAt: timestamp,
                 updatedAt: timestamp,
             }

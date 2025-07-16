@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { useParams } from "react-router-dom"
+import { useParams } from "react-router"
 import { Layout, Table, Button } from "../components"
 
 interface RequirementTrace {
@@ -38,34 +38,6 @@ export function ProjectTracePage() {
             setError(
                 "Failed to load traceability data. Please try again later."
             )
-
-            // Sample data for development
-            setRequirements([
-                {
-                    id: "REQ-001",
-                    title: "User Authentication",
-                    dependency: null,
-                    children: ["REQ-003", "REQ-004"],
-                },
-                {
-                    id: "REQ-002",
-                    title: "Project Dashboard",
-                    dependency: null,
-                    children: [],
-                },
-                {
-                    id: "REQ-003",
-                    title: "User Registration",
-                    dependency: "REQ-001",
-                    children: [],
-                },
-                {
-                    id: "REQ-004",
-                    title: "Password Recovery",
-                    dependency: "REQ-001",
-                    children: [],
-                },
-            ])
         } finally {
             setLoading(false)
         }

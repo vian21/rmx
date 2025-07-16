@@ -1,4 +1,4 @@
-import { RouterProvider, createBrowserRouter } from "react-router-dom"
+import { RouterProvider, createBrowserRouter } from "react-router"
 
 import { ProjectsPage } from "./pages/Projects"
 import { ProjectRequirementsPage } from "./pages/ProjectRequirements"

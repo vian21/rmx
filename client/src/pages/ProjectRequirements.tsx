@@ -1,27 +1,49 @@
 import { useState, useEffect } from "react"
-import { useParams } from "react-router-dom"
-import { Layout, Table, Button, Modal, Input, TextArea } from "../components"
+import { useParams } from "react-router"
+import {
+    Layout,
+    Table,
+    Button,
+    Modal,
+    Input,
+    TextArea,
+    SearchableDropdown,
+    DependencyMultiSelect,
+} from "../components"
+
+import {
+    RequirementPriority,
+    RequirementStatus,
+    RequirementType,
+} from "../lib/utils"
 
 interface Requirement {
     id: string
+    displayId: string
     title: string
     description: string
-    priority: "high" | "medium" | "low"
-    status: "pending" | "in-progress" | "completed" | "blocked"
+    priority: RequirementPriority
+    status: TaskStatus
 }
 
 export function ProjectRequirementsPage() {
     const { id: projectId } = useParams<{ id: string }>()
+
     const [requirements, setRequirements] = useState<Requirement[]>([])
+
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [showModal, setShowModal] = useState(false)
-    const [formData, setFormData] = useState({
-        title: "",
-        description: "",
-        priority: "medium",
-        status: "pending",
+
+    const [parentId, setParentId] = useState({
+        name: "Project",
+        id: projectId!,
     })
+    const [dependencies, setDependencies] = useState<string[]>([])
+
+    if (!projectId) {
+        return <div>Project not Found</div>
+    }
 
     useEffect(() => {
         fetchRequirements()
@@ -44,47 +66,30 @@ export function ProjectRequirementsPage() {
         } catch (err) {
             console.error("Error fetching requirements:", err)
             setError("Failed to load requirements. Please try again later.")
-            // Sample data for development
-            setRequirements([
-                {
-                    id: "1",
-                    title: "User Authentication",
-                    description: "Implement user login and registration",
-                    priority: "high",
-                    status: "completed",
-                },
-                {
-                    id: "2",
-                    title: "Project Dashboard",
-                    description: "Create dashboard to display project stats",
-                    priority: "medium",
-                    status: "in-progress",
-                },
-                {
-                    id: "3",
-                    title: "Export Functionality",
-                    description: "Allow exporting requirements to PDF",
-                    priority: "low",
-                    status: "pending",
-                },
-            ])
         } finally {
             setLoading(false)
         }
     }
 
-    const handleCreateRequirement = async (e: React.FormEvent) => {
-        e.preventDefault()
+    const handleCreateRequirement = async (form: FormData) => {
+        let data: Record<string, string> = {}
+        for (const row of form.entries()) {
+            data[row[0]] = row[1]
+        }
+
+        data["projectId"] = projectId
+        data["parentId"] = parentId.id
+        console.log("FormData", data)
 
         try {
             const response = await fetch(
-                `${process.env.PUBLIC_API}/projects/${projectId}/requirements`,
+                `${process.env.PUBLIC_API}/requirements`,
                 {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
                     },
-                    body: JSON.stringify(formData),
+                    body: JSON.stringify(data),
                 }
             )
 
@@ -95,44 +100,22 @@ export function ProjectRequirementsPage() {
             const newRequirement = await response.json()
             setRequirements((prev) => [...prev, newRequirement])
             setShowModal(false)
-            setFormData({
-                title: "",
-                description: "",
-                priority: "medium",
-                status: "pending",
-            })
         } catch (err) {
             console.error("Error creating requirement:", err)
-            // For development, add a mock requirement with a random ID
-            const mockRequirement = {
-                id: Math.random().toString(36).substring(2, 9),
-                ...formData,
-            } as Requirement
-            setRequirements((prev) => [...prev, mockRequirement])
+            setError("Error creating requirement:" + err)
             setShowModal(false)
-            setFormData({
-                title: "",
-                description: "",
-                priority: "medium",
-                status: "pending",
-            })
         }
-    }
-
-    const handleChange = (
-        e: React.ChangeEvent<
-            HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-        >
-    ) => {
-        const { name, value } = e.target
-        setFormData((prev) => ({ ...prev, [name]: value }))
     }
 
     const columns = [
         {
             header: "ID",
-            accessor: (item: Requirement) => item.id,
-            width: "100px",
+            accessor: (item: Requirement) => (
+                <span className="font-mono text-xs bg-periwinkle px-2 py-1 rounded-full text-medium-slate-blue">
+                    {item.displayId}
+                </span>
+            ),
+            width: "120px",
         },
         {
             header: "Title",
@@ -141,22 +124,6 @@ export function ProjectRequirementsPage() {
         {
             header: "Description",
             accessor: (item: Requirement) => item.description,
-        },
-        {
-            header: "Title",
-            accessor: "title" as keyof Requirement,
-        },
-        {
-            header: "Description",
-            accessor: "description" as keyof Requirement,
-        },
-        {
-            header: "Title",
-            accessor: "title",
-        },
-        {
-            header: "Description",
-            accessor: "description",
         },
         {
             header: "Priority",
@@ -199,6 +166,19 @@ export function ProjectRequirementsPage() {
                 )
             },
         },
+        {
+            header: "Actions",
+            accessor: (item: Requirement) => (
+                <div className="flex space-x-2">
+                    <button className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300">
+                        Edit
+                    </button>
+                    <button className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300">
+                        View
+                    </button>
+                </div>
+            ),
+        },
     ]
 
     return (
@@ -235,12 +215,10 @@ export function ProjectRequirementsPage() {
                 onClose={() => setShowModal(false)}
                 title="Add New Requirement"
             >
-                <form onSubmit={handleCreateRequirement}>
+                <form action={handleCreateRequirement}>
                     <Input
                         name="title"
                         label="Requirement Title"
-                        value={formData.title}
-                        onChange={handleChange}
                         placeholder="Enter requirement title"
                         required
                         fullWidth
@@ -248,12 +226,28 @@ export function ProjectRequirementsPage() {
                     <TextArea
                         name="description"
                         label="Description"
-                        value={formData.description}
-                        onChange={handleChange}
                         placeholder="Enter requirement description"
-                        required
                         fullWidth
                     />
+
+                    {/* Parent Requirement Selection */}
+                    <SearchableDropdown
+                        label="Parent Requirement"
+                        projectId={projectId}
+                        value={parentId.name}
+                        onChange={setParentId}
+                        placeholder="Search for a parent requirement..."
+                    />
+
+                    {/* Dependencies Multi-Select */}
+                    <DependencyMultiSelect
+                        label="Dependencies"
+                        projectId={projectId}
+                        values={dependencies}
+                        onChange={setDependencies}
+                        placeholder="Search for dependencies..."
+                    />
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                         <div>
                             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -261,13 +255,16 @@ export function ProjectRequirementsPage() {
                             </label>
                             <select
                                 name="priority"
-                                value={formData.priority}
-                                onChange={handleChange}
                                 className="w-full border-2 border-pale-purple dark:border-gray-600 rounded-md px-4 py-2 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 focus:border-medium-slate-blue dark:focus:border-tropical-indigo focus:outline-none"
+                                defaultValue={RequirementPriority.MEDIUM}
                             >
-                                <option value="low">Low</option>
-                                <option value="medium">Medium</option>
-                                <option value="high">High</option>
+                                {Object.values(RequirementPriority).map(
+                                    (priority) => (
+                                        <option key={priority} value={priority}>
+                                            {priority}
+                                        </option>
+                                    )
+                                )}
                             </select>
                         </div>
                         <div>
@@ -276,17 +273,37 @@ export function ProjectRequirementsPage() {
                             </label>
                             <select
                                 name="status"
-                                value={formData.status}
-                                onChange={handleChange}
                                 className="w-full border-2 border-pale-purple dark:border-gray-600 rounded-md px-4 py-2 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 focus:border-medium-slate-blue dark:focus:border-tropical-indigo focus:outline-none"
+                                defaultValue={RequirementStatus.DRAFT}
                             >
-                                <option value="pending">Pending</option>
-                                <option value="in-progress">In Progress</option>
-                                <option value="completed">Completed</option>
-                                <option value="blocked">Blocked</option>
+                                {Object.values(RequirementStatus).map(
+                                    (priority) => (
+                                        <option key={priority} value={priority}>
+                                            {priority}
+                                        </option>
+                                    )
+                                )}
                             </select>
                         </div>
                     </div>
+
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            Type
+                        </label>
+                        <select
+                            name="type"
+                            className="w-full border-2 border-pale-purple dark:border-gray-600 rounded-md px-4 py-2 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 focus:border-medium-slate-blue dark:focus:border-tropical-indigo focus:outline-none"
+                            defaultValue={RequirementType.FUNCTIONAL}
+                        >
+                            {Object.values(RequirementType).map((priority) => (
+                                <option key={priority} value={priority}>
+                                    {priority}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
                     <div className="flex justify-end space-x-4 mt-6">
                         <Button
                             variant="outline"

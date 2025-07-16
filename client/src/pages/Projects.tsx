@@ -69,7 +69,7 @@ export function ProjectsPage() {
     }
 
     return (
-        <Layout showSidebar={false}>
+        <Layout>
             <div className="container mx-auto">
                 <h1 className="text-2xl font-bold mb-6 text-medium-slate-blue dark:text-periwinkle">
                     Projects

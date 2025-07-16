@@ -1,6 +1,6 @@
 // Simple wrapper for Neo4j visualization
 import { useState, useEffect, useRef } from "react"
-import { useParams } from "react-router-dom"
+import { useParams } from "react-router"
 import { Layout, Button } from "../components"
 
 // Types for the visualization data
@@ -35,14 +35,6 @@ export function ProjectVisualizePage() {
         fetchGraphData()
     }, [projectId, depth])
 
-    useEffect(() => {
-        // This is where we would initialize a Neo4j visualization library
-        // For now, we're just displaying a placeholder
-        if (data && graphRef.current) {
-            renderGraph()
-        }
-    }, [data])
-
     const fetchGraphData = async () => {
         try {
             setLoading(true)
@@ -59,74 +51,7 @@ export function ProjectVisualizePage() {
             setError(null)
         } catch (err) {
             console.error("Error fetching graph data:", err)
-            setError("Failed to load graph data. Please try again later.")
-
-            // Mock data for development
-            setData({
-                nodes: [
-                    {
-                        id: "1",
-                        labels: ["Project"],
-                        properties: { name: "Sample Project", id: projectId },
-                    },
-                    {
-                        id: "2",
-                        labels: ["Requirement"],
-                        properties: {
-                            name: "User Authentication",
-                            id: "req-1",
-                        },
-                    },
-                    {
-                        id: "3",
-                        labels: ["Requirement"],
-                        properties: { name: "Project Dashboard", id: "req-2" },
-                    },
-                    {
-                        id: "4",
-                        labels: ["Task"],
-                        properties: { name: "Setup Login Form", id: "task-1" },
-                    },
-                    {
-                        id: "5",
-                        labels: ["Task"],
-                        properties: {
-                            name: "Create Dashboard Layout",
-                            id: "task-2",
-                        },
-                    },
-                ],
-                relationships: [
-                    {
-                        id: "r1",
-                        type: "HAS_REQUIREMENT",
-                        startNode: "1",
-                        endNode: "2",
-                        properties: {},
-                    },
-                    {
-                        id: "r2",
-                        type: "HAS_REQUIREMENT",
-                        startNode: "1",
-                        endNode: "3",
-                        properties: {},
-                    },
-                    {
-                        id: "r3",
-                        type: "IMPLEMENTS",
-                        startNode: "4",
-                        endNode: "2",
-                        properties: {},
-                    },
-                    {
-                        id: "r4",
-                        type: "IMPLEMENTS",
-                        startNode: "5",
-                        endNode: "3",
-                        properties: {},
-                    },
-                ],
-            })
+            setError(String(err))
         } finally {
             setLoading(false)
         }
@@ -154,8 +79,6 @@ export function ProjectVisualizePage() {
     }
 
     const fitGraph = () => {
-        // This function would interact with the visualization library to fit the graph
-        console.log("Fit graph to screen")
         renderGraph()
     }
 

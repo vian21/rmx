@@ -33,7 +33,7 @@ export function SettingsPage() {
                             label="API URL"
                             value={apiUrl}
                             onChange={(e) => setApiUrl(e.target.value)}
-                            placeholder="https://api.example.com"
+                            placeholder="http://localhost:300/api"
                             fullWidth
                         />
 
