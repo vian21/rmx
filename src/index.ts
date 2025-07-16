@@ -232,9 +232,13 @@ async function getProjectRequirements(projectId: string): Promise<Response> {
     try {
         const result = await db.executeQuery(
             `
-            MATCH (p:Project {id: $projectId})-[:HAS_REQUIREMENT]->(r:Requirement)
-            RETURN r
-        `,
+            MATCH (p:Project {id: $projectId})
+            MATCH (r:Requirement)
+            WHERE (p)-[:HAS_REQUIREMENT]->(r) 
+               OR (p)-[:HAS_REQUIREMENT]->()-[:HAS_SUB_REQUIREMENT*1..]->(r)
+            RETURN DISTINCT r
+            ORDER BY r.displayId
+            `,
             { projectId }
         )
 
@@ -553,8 +557,11 @@ async function searchRequirements(
         // Search for requirements by displayId or title
         const result = await db.executeQuery(
             `
-            MATCH (p:Project {id: $projectId})-[:HAS_REQUIREMENT*]->(r:Requirement)
-            WHERE toLower(r.displayId) CONTAINS toLower($searchTerm) OR toLower(r.title) CONTAINS toLower($searchTerm)
+            MATCH (p:Project {id: $projectId})
+            MATCH (r:Requirement)
+            WHERE (p)-[:HAS_REQUIREMENT*]->(r:Requirement)
+               OR (p)-[:HAS_REQUIREMENT]->()-[:HAS_SUB_REQUIREMENT*1..]->(r)
+               AND toLower(r.displayId) CONTAINS toLower($searchTerm) OR toLower(r.title) CONTAINS toLower($searchTerm)
             RETURN r
             LIMIT 10
             `,
