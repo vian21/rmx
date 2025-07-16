@@ -72,14 +72,14 @@ export function ProjectRequirementsPage() {
     }
 
     const handleCreateRequirement = async (form: FormData) => {
-        let data: Record<string, string> = {}
+        let data: Record<string, string | string[]> = {}
         for (const row of form.entries()) {
             data[row[0]] = row[1]
         }
 
         data["projectId"] = projectId
         data["parentId"] = parentId.id
-        console.log("FormData", data)
+        data["dependsOn"] = dependencies
 
         try {
             const response = await fetch(

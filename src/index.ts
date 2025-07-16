@@ -371,7 +371,7 @@ async function createRequirement(req: Request): Promise<Response> {
                         MATCH (dep:Requirement {id: $depId})
                         MATCH (req:Requirement {id: $reqId})
                         CREATE (req)-[:DEPENDS_ON]->(dep)
-                        RETURN re`,
+                    `,
                     {
                         depId: dependencyId,
                         reqId: requirementId,
