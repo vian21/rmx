@@ -18,6 +18,7 @@ interface Project {
 
 interface Requirement {
     id: string
+    displayId: string
     title: string
     description: string
     type: RequirementType

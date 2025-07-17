@@ -1,26 +1,23 @@
-// Simple wrapper for Neo4j visualization
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useCallback } from "react"
 import { useParams } from "react-router"
 import { Layout, Button } from "../components"
+import ForceGraph2D from "react-force-graph-2d"
+import * as d3 from "d3-force"
 
 // Types for the visualization data
 interface Node {
     id: string
-    labels: string[]
-    properties: Record<string, any>
+    name: string
 }
 
 interface Relationship {
-    id: string
-    type: string
-    startNode: string
-    endNode: string
-    properties: Record<string, any>
+    source: string
+    target: string
 }
 
 interface VisualizationData {
     nodes: Node[]
-    relationships: Relationship[]
+    links: Relationship[]
 }
 
 export function ProjectVisualizePage() {
@@ -29,11 +26,33 @@ export function ProjectVisualizePage() {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [depth, setDepth] = useState(2)
-    const graphRef = useRef<HTMLDivElement>(null)
+    const [dimensions, setDimensions] = useState({
+        width: window.innerWidth - 50,
+        height: 800,
+    })
+
+    const graphRef = useRef()
 
     useEffect(() => {
         fetchGraphData()
     }, [projectId, depth])
+
+    // Handle responsive resizing
+    useEffect(() => {
+        const handleResize = () => {
+            setDimensions({
+                width: window.innerWidth - 50,
+                height: Math.max(600, window.innerHeight - 250),
+            })
+        }
+
+        window.addEventListener("resize", handleResize)
+        handleResize() // Set initial dimensions
+
+        return () => {
+            window.removeEventListener("resize", handleResize)
+        }
+    }, [])
 
     const fetchGraphData = async () => {
         try {
@@ -47,7 +66,7 @@ export function ProjectVisualizePage() {
             }
 
             const data = await response.json()
-            setData(data)
+            setData(processData(data))
             setError(null)
         } catch (err) {
             console.error("Error fetching graph data:", err)
@@ -57,30 +76,48 @@ export function ProjectVisualizePage() {
         }
     }
 
-    const renderGraph = () => {
-        // This is a placeholder for the actual Neo4j graph rendering
-        // In a real application, you would use a library like neovis.js or D3.js
-        if (!graphRef.current || !data) return
+    const processData = (data: {
+        nodes: []
+        relationships: []
+    }): VisualizationData => {
+        if (!data) return { nodes: [], links: [] }
 
-        const container = graphRef.current
+        const nodes: Node[] = data.nodes.map(
+            (node: { id: string; properties: Requirement }, idx: number) => {
+                // Add randomized initial positions to help spread nodes
+                return {
+                    id: node.id,
+                    name: node.properties.displayId ?? node.properties.name,
+                    // Add a small random offset to help with initial positioning
+                    x: 100 + (idx % 5) * 200 + (Math.random() - 0.5) * 100,
+                    y:
+                        100 +
+                        Math.floor(idx / 5) * 200 +
+                        (Math.random() - 0.5) * 50,
+                }
+            }
+        )
 
-        // Simple visualization placeholder
-        container.innerHTML = `
-            <div class="flex flex-col items-center justify-center h-full">
-                <p class="text-medium-slate-blue dark:text-periwinkle mb-4">
-                    Graph Visualization Placeholder
-                </p>
-                <div class="text-sm text-gray-700 dark:text-gray-300">
-                    <p>Project with ${data.nodes.length} nodes and ${data.relationships.length} relationships</p>
-                    <p>Depth: ${depth}</p>
-                </div>
-            </div>
-        `
+        const links: Relationship[] = data.relationships.map(
+            (rel: { startNode: string; endNode: string }) => ({
+                source: rel.startNode,
+                target: rel.endNode,
+            })
+        )
+
+        return {
+            nodes,
+            links,
+        }
     }
 
-    const fitGraph = () => {
-        renderGraph()
-    }
+    // Implement proper graph fitting functionality
+    const fitGraph = useCallback(() => {
+        if (!data || !graphRef.current) return
+
+        // Use the zoomToFit method of the ForceGraph instance
+        graphRef.current.zoomToFit(400, 50)
+    }, [data])
 
     return (
         <Layout>
@@ -120,11 +157,60 @@ export function ProjectVisualizePage() {
                         <p>{error}</p>
                     </div>
                 ) : (
-                    <div
-                        ref={graphRef}
-                        className="w-full h-[600px] border-2 border-periwinkle dark:border-gray-700 rounded-lg bg-magnolia dark:bg-gray-800"
-                    >
-                        {/* Graph will be rendered here */}
+                    <div className="w-full">
+                        <ForceGraph2D
+                            ref={graphRef}
+                            graphData={data}
+                            dagMode="radialout"
+                            dagLevelDistance={180} // Much larger distance between levels
+                            width={dimensions.width}
+                            height={dimensions.height}
+                            linkDirectionalArrowLength={12} // Much bigger arrows
+                            linkDirectionalArrowRelPos={0.9} // Position at end of link
+                            linkWidth={10} // Much thicker links
+                            cooldownTicks={10} // More time to stabilize
+                            nodeCanvasObject={(node, ctx, globalScale) => {
+                                const label = node.name
+                                const fontSize = Math.max(16, 24 / globalScale)
+                                ctx.font = `bold ${fontSize}px Sans-Serif`
+                                const textWidth = ctx.measureText(label).width
+                                const textHeight = fontSize
+                                const padding = fontSize * 0.4
+                                const bckgWidth = textWidth + 2 * padding
+                                const bckgHeight = textHeight + 2 * padding
+
+                                // Draw node circle
+                                ctx.beginPath()
+                                ctx.arc(
+                                    node.x,
+                                    node.y,
+                                    fontSize / 2 + 2,
+                                    0,
+                                    2 * Math.PI
+                                )
+                                ctx.fillStyle = "#6366f1"
+                                ctx.fill()
+
+                                // Draw label background, centered on node
+                                ctx.fillStyle = "rgba(20, 20, 40, 0.9)"
+                                ctx.fillRect(
+                                    node.x - bckgWidth / 2,
+                                    node.y - bckgHeight / 2,
+                                    bckgWidth,
+                                    bckgHeight
+                                )
+
+                                // Draw label, centered on node
+                                ctx.textAlign = "center"
+                                ctx.textBaseline = "middle"
+                                ctx.fillStyle = "#ffffff"
+                                ctx.fillText(label, node.x, node.y)
+
+                                // Store background dimensions for pointer interactions
+                                node.__bckgDimensions = [bckgWidth, bckgHeight]
+                            }}
+                            onEngineStop={fitGraph} // Auto-fit when graph stabilizes
+                        />
                     </div>
                 )}
             </div>
